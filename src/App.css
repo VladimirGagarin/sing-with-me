@@ -1760,6 +1760,83 @@
   color: #ffc2d9;
 }
 
+/* ---------- post-export preview & support ---------- */
+
+.export-card.export-done {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.export-done-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.export-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  color: #b9f6d0;
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  border-radius: 50%;
+}
+
+.export-check svg {
+  width: 18px;
+  height: 18px;
+}
+
+.export-done-head h3 {
+  margin-top: 2px;
+}
+
+.export-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 18px;
+  object-fit: contain;
+  background: #000;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+}
+
+.coffee-support {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.coffee-support .coffee-support-title {
+  margin-top: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.coffee-support .coffee-support-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted-2);
+}
+
+.coffee-support .coffee-number {
+  margin-top: 14px;
+}
+
+.export-done-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
 /* ---------- footer ---------- */
 
 .site-footer {

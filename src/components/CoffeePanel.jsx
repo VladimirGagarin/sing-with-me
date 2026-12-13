@@ -1,20 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-
-const MPESA_NUMBER = '+254741146031'
-
-const MPESA_STEPS = [
-  'Open M-Pesa on your phone and choose Send Money.',
-  'Enter the number below as the recipient.',
-  'Type the amount you would like to give and confirm.',
-  'Enter your M-Pesa PIN to complete the transfer. Thank you!',
-]
-
-const TRANSFER_LINKS = [
-  { name: 'Remitly', href: 'https://www.remitly.com/', note: 'Send to M-Pesa, often in minutes' },
-  { name: 'Western Union', href: 'https://www.westernunion.com/', note: 'Send to a Kenya mobile wallet' },
-  { name: 'WorldRemit', href: 'https://www.worldremit.com/', note: 'International mobile money transfers' },
-  { name: 'Wise', href: 'https://wise.com/', note: 'Multi-currency transfers' },
-]
+import { MPESA_NUMBER, MPESA_STEPS, TRANSFER_LINKS } from '../lib/support'
 
 function useCopy(timeout = 1800) {
   const [copied, setCopied] = useState(false)
@@ -48,9 +33,59 @@ function useCopy(timeout = 1800) {
   return { copied, copy }
 }
 
+function CopyNumberButton() {
+  const { copied, copy } = useCopy()
+
+  return (
+    <button
+      type="button"
+      className={`coffee-number ${copied ? 'is-copied' : ''}`}
+      onClick={copy}
+      aria-label={`Copy M-Pesa number ${MPESA_NUMBER}`}
+    >
+      <span className="coffee-number-label">M-Pesa number</span>
+      <span className="coffee-number-value">{MPESA_NUMBER}</span>
+      <span className="copy-badge">{copied ? 'Copied!' : 'Copy'}</span>
+    </button>
+  )
+}
+
+function TransferLinks() {
+  return (
+    <ul className="coffee-link-list">
+      {TRANSFER_LINKS.map((item) => (
+        <li key={item.name}>
+          <a className="coffee-link" href={item.href} target="_blank" rel="noopener noreferrer">
+            <span className="coffee-link-text">
+              <span className="coffee-link-name">{item.name}</span>
+              <span className="coffee-link-note">{item.note}</span>
+            </span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 5h5v5M19 5l-8 8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M18 13.5V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V7.5A1.5 1.5 0 0 1 6 6h4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+            </svg>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function CoffeeSupport() {
+  return (
+    <div className="coffee-support">
+      <p className="coffee-support-title">Buy the developer a coffee</p>
+      <p className="coffee-support-sub">
+        In Kenya? Send M-Pesa to the number below. Abroad? Use any service that sends to M-Pesa.
+      </p>
+      <CopyNumberButton />
+      <TransferLinks />
+    </div>
+  )
+}
+
 export default function CoffeePanel() {
   const [tab, setTab] = useState('kenya')
-  const { copied, copy } = useCopy()
 
   return (
     <section className="panel coffee-panel" aria-labelledby="coffee-title">
@@ -90,16 +125,7 @@ export default function CoffeePanel() {
         </button>
       </div>
 
-      <button
-        type="button"
-        className={`coffee-number ${copied ? 'is-copied' : ''}`}
-        onClick={copy}
-        aria-label={`Copy M-Pesa number ${MPESA_NUMBER}`}
-      >
-        <span className="coffee-number-label">M-Pesa number</span>
-        <span className="coffee-number-value">{MPESA_NUMBER}</span>
-        <span className="copy-badge">{copied ? 'Copied!' : 'Copy'}</span>
-      </button>
+      <CopyNumberButton />
 
       {tab === 'kenya' ? (
         <ol className="coffee-steps">
@@ -115,22 +141,7 @@ export default function CoffeePanel() {
       ) : (
         <div className="coffee-links">
           <p className="panel-sub">These services can send money to the M-Pesa number above — most arrive within minutes.</p>
-          <ul className="coffee-link-list">
-            {TRANSFER_LINKS.map((item) => (
-              <li key={item.name}>
-                <a className="coffee-link" href={item.href} target="_blank" rel="noopener noreferrer">
-                  <span className="coffee-link-text">
-                    <span className="coffee-link-name">{item.name}</span>
-                    <span className="coffee-link-note">{item.note}</span>
-                  </span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M14 5h5v5M19 5l-8 8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                    <path d="M18 13.5V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V7.5A1.5 1.5 0 0 1 6 6h4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                  </svg>
-                </a>
-              </li>
-            ))}
-          </ul>
+          <TransferLinks />
         </div>
       )}
     </section>

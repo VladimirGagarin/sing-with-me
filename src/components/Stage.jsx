@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { createScene } from '../lib/renderer'
 import { canExportMp4, exportMp4 } from '../lib/exporter'
+import { CoffeeSupport } from './CoffeePanel'
 
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
@@ -28,6 +29,8 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
   const [playbackRate, setPlaybackRate] = useState(1)
   const [exportState, setExportState] = useState({ status: 'idle', progress: 0, message: '' })
   const [notice, setNotice] = useState('')
+  const [previewUrl, setPreviewUrl] = useState('')
+  const previewUrlRef = useRef('')
 
   const exportSupported = canExportMp4()
 
@@ -120,6 +123,12 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
   }, [])
 
   useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
     const audio = audioRef.current
     if (audio) {
       audio.playbackRate = playbackRate
@@ -177,12 +186,17 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
     }
 
     audioRef.current?.pause()
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = ''
+    }
+    setPreviewUrl('')
     const controller = new AbortController()
     abortRef.current = controller
     setExportState({ status: 'running', progress: 0, message: 'Preparing…' })
 
     try {
-      await exportMp4({
+      const blob = await exportMp4({
         audioBuffer,
         scene,
         duration,
@@ -192,10 +206,13 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
           setExportState({ status: 'running', progress, message })
         },
       })
-      setExportState({ status: 'done', progress: 1, message: 'Your MP4 is downloading' })
-      window.setTimeout(() => {
-        setExportState((state) => (state.status === 'done' ? { status: 'idle', progress: 0, message: '' } : state))
-      }, 3200)
+      if (blob) {
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+        const url = URL.createObjectURL(blob)
+        previewUrlRef.current = url
+        setPreviewUrl(url)
+      }
+      setExportState({ status: 'done', progress: 1, message: 'Saved to your downloads.' })
     } catch (error) {
       if (error?.name === 'AbortError') {
         setExportState({ status: 'idle', progress: 0, message: '' })
@@ -329,14 +346,48 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
         </div>
       )}
 
-      {(exportState.status === 'done' || exportState.status === 'error') && (
+      {exportState.status === 'error' && (
         <button
           type="button"
-          className={`export-toast ${exportState.status}`}
+          className="export-toast error"
           onClick={() => setExportState({ status: 'idle', progress: 0, message: '' })}
         >
-          {exportState.status === 'error' ? exportState.message : 'MP4 saved to your downloads.'}
+          {exportState.message}
         </button>
+      )}
+
+      {exportState.status === 'done' && (
+        <div className="export-overlay" role="dialog" aria-modal="true" aria-label="Your sing-along is ready">
+          <div className="export-card export-done">
+            <div className="export-done-head">
+              <span className="export-check" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 13l4 4L19 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+              <div>
+                <h3>Your sing-along is ready</h3>
+                <p>{exportState.message || 'Saved to your downloads.'}</p>
+              </div>
+            </div>
+
+            {previewUrl && (
+              <video className="export-preview" src={previewUrl} controls playsInline preload="metadata" />
+            )}
+
+            <CoffeeSupport />
+
+            <div className="export-done-actions">
+              <button
+                type="button"
+                className="ghost-button"
+                onClick={() => setExportState({ status: 'idle', progress: 0, message: '' })}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
