@@ -32,6 +32,66 @@ function isAudioFile(file) {
   return Boolean(file) && (file.type.startsWith('audio/') || AUDIO_PATTERN.test(file.name))
 }
 
+function lineGroupsFromText(text, words) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').map((l) => l.trim()).filter(Boolean)
+  const counts = lines.map((l) => l.split(/\s+/).filter(Boolean).length).filter((n) => n > 0)
+  const total = counts.reduce((sum, n) => sum + n, 0)
+  if (!counts.length || total !== words.length) return null
+  let start = 0
+  return counts.map((count) => {
+    const group = { start, count }
+    start += count
+    return group
+  })
+}
+
+function splitLyricLines(text) {
+  return String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+function syncWordsToText(text, previousWords, duration) {
+  const tokens = splitLyricLines(text).flatMap((line) => line.split(/\s+/).filter(Boolean))
+  if (!tokens.length) return []
+
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : Math.max(1, previousWords.length * 0.4)
+  let prefixEnd = 0
+  let suffixStart = previousWords.length
+  while (
+    prefixEnd < tokens.length &&
+    suffixStart > prefixEnd &&
+    tokens[prefixEnd] === previousWords[prefixEnd]?.text
+  ) prefixEnd += 1
+  while (
+    suffixStart > prefixEnd &&
+    tokens[suffixStart - 1] === previousWords[suffixStart - 1]?.text
+  ) suffixStart -= 1
+
+  const next = []
+  let cursor = 0
+  for (let i = 0; i < prefixEnd; i += 1) {
+    const word = previousWords[i]
+    next.push({ ...word, text: tokens[i] })
+    cursor = Math.max(cursor, word.end ?? word.start)
+  }
+
+  for (let i = prefixEnd; i < suffixStart; i += 1) {
+    const start = Math.min(safeDuration - 0.08, cursor)
+    const end = Math.min(safeDuration, Math.max(start + 0.12, start + 0.34))
+    next.push({ text: tokens[i], start, end })
+    cursor = end
+  }
+
+  for (let i = suffixStart; i < tokens.length; i += 1) {
+    const word = previousWords[i - (tokens.length - suffixStart)]
+    next.push({ ...word, text: tokens[i] })
+  }
+  return next
+}
+
 function formatDuration(seconds) {
   if (!Number.isFinite(seconds)) return '—'
   const minutes = Math.floor(seconds / 60)
@@ -291,6 +351,18 @@ function App() {
     setLineGroups(null)
     setAi((state) => (state.status === 'error' ? { status: 'idle', progress: 0, message: '' } : state))
     void saveSession({ lyricsText, words: built, lineGroups: null })
+  }
+
+  const handleLyricsChange = (event) => {
+    const nextText = event.target.value
+    setLyricsText(nextText)
+    if (!duration) return
+    const nextWords = syncWordsToText(nextText, words, duration)
+    const nextGroups = lineGroupsFromText(nextText, nextWords)
+    setWords(nextWords)
+    setLineGroups(nextGroups)
+    setAi((state) => (state.status === 'error' ? { status: 'idle', progress: 0, message: '' } : state))
+    void saveSession({ lyricsText: nextText, words: nextWords, lineGroups: nextGroups })
   }
 
   const handleClearLyrics = () => {
@@ -601,10 +673,11 @@ function App() {
                 <textarea
                   className="lyrics-input"
                   value={lyricsText}
-                  onChange={(event) => setLyricsText(event.target.value)}
+                  onChange={handleLyricsChange}
                   placeholder="Paste the lyrics here, one line per phrase…&#10;&#10;Or hit “Transcribe with AI” and edit what comes back."
                   spellCheck="true"
                 />
+                <p className="add-line-hint">Type directly here — new lines are auto-timed after the previous line ends.</p>
 
                 <div className="lyrics-actions">
                   <button type="button" className="primary-button" onClick={handleTranscribe} disabled={aiBusy || !audioBuffer}>
@@ -699,6 +772,7 @@ function App() {
         <span>Made for kitchen karaoke and road trips.</span>
         <span>Built with Web Audio, WebCodecs &amp; a tiny Whisper model.</span>
       </footer>
+
     </div>
   )
 }

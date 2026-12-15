@@ -53,7 +53,7 @@ function roundRect(ctx, x, y, width, height, radius) {
   ctx.closePath()
 }
 
-export function createScene({ words, lines, wordToLine, envelope, duration }) {
+export function createScene({ words, lines, wordToLine, envelope, duration, showVisualizer = true, showProgress = true }) {
   const measure = document.createElement('canvas').getContext('2d')
   const BASE = 68
   const AVAILABLE = W - 150
@@ -408,7 +408,7 @@ export function createScene({ words, lines, wordToLine, envelope, duration }) {
     ctx.clearRect(0, 0, W, H)
     drawBackground(ctx, time, amplitude, C)
     drawParticles(ctx, time, amplitude, C)
-    drawEqualizer(ctx, time, envelope, C)
+    if (showVisualizer) drawEqualizer(ctx, time, envelope, C)
 
     const vignette = ctx.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, W * 0.78)
     vignette.addColorStop(0, 'rgba(0,0,0,0)')
@@ -439,7 +439,7 @@ export function createScene({ words, lines, wordToLine, envelope, duration }) {
     }
 
     drawWordmark(ctx)
-    drawProgress(ctx, time, C)
+    if (showProgress) drawProgress(ctx, time, C)
     ctx.restore()
   }
 

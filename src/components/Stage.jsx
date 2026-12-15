@@ -15,7 +15,6 @@ function baseName(name) {
   if (!name) return 'sing-along'
   return name.replace(/\.[^.]+$/, '') || 'sing-along'
 }
-
 export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, duration, words, lines, wordToLine, fileName }, ref) {
   const canvasRef = useRef(null)
   const audioRef = useRef(null)
@@ -30,6 +29,8 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
   const [exportState, setExportState] = useState({ status: 'idle', progress: 0, message: '' })
   const [notice, setNotice] = useState('')
   const [previewUrl, setPreviewUrl] = useState('')
+  const [showVisualizer, setShowVisualizer] = useState(true)
+  const [showProgress, setShowProgress] = useState(true)
   const previewUrlRef = useRef('')
 
   const exportSupported = canExportMp4()
@@ -75,7 +76,7 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
         // fonts are optional
       }
       if (cancelled) return
-      sceneRef.current = createScene({ words, lines, wordToLine, envelope, duration })
+      sceneRef.current = createScene({ words, lines, wordToLine, envelope, duration, showVisualizer, showProgress })
       const canvas = canvasRef.current
       const audio = audioRef.current
       if (canvas) {
@@ -88,7 +89,7 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
     return () => {
       cancelled = true
     }
-  }, [words, lines, wordToLine, envelope, duration])
+  }, [words, lines, wordToLine, envelope, duration, showVisualizer, showProgress])
 
   useEffect(() => {
     let last = 0
@@ -175,7 +176,7 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
       setNotice('Add lyrics first so the bouncing ball has words to follow.')
       return
     }
-    const scene = sceneRef.current
+    const scene = createScene({ words, lines, wordToLine, envelope, duration, showVisualizer, showProgress })
     if (!scene) {
       setNotice('The stage is still warming up. Try again in a moment.')
       return
@@ -319,6 +320,16 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
 
       <div className="stage-meta">
         <span>{words.length ? `${words.length} timed words · ${lines.length} lines` : 'No lyrics yet'}</span>
+        <div className="stage-toggles">
+          <label className="stage-toggle">
+            <input type="checkbox" checked={showVisualizer} onChange={(e) => setShowVisualizer(e.target.checked)} />
+            <span>Visualizer</span>
+          </label>
+          <label className="stage-toggle">
+            <input type="checkbox" checked={showProgress} onChange={(e) => setShowProgress(e.target.checked)} />
+            <span>Progress bar</span>
+          </label>
+        </div>
         <span>{exportSupported ? 'MP4 export ready' : 'MP4 export unavailable in this browser'}</span>
       </div>
 
