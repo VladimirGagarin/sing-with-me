@@ -4,7 +4,7 @@ import TimingPanel from './components/TimingPanel'
 import CoffeePanel from './components/CoffeePanel'
 import { buildEnvelope, decodeAudioFile, toWhisperAudio } from './lib/audio'
 import { buildLines, cleanTranscript, parseLrc, retimeWords, wordsFromChunks, wordsFromText } from './lib/lyrics'
-import { transcribeAudio, isTranscriptionSupported, loadTranscriber } from './lib/transcribe'
+import { transcribeAudio, isTranscriptionSupported, loadTranscriber, TRANSCRIBE_LANGUAGES } from './lib/transcribe'
 import { clearSession, loadSession, saveSession } from './lib/session'
 import './App.css'
 
@@ -16,6 +16,49 @@ const THEMES = [
   { id: 'sunset', name: 'Sunset', locked: false, colors: ['#ff8a5b', '#ff3d81', '#a855f7'] },
   { id: 'ocean', name: 'Ocean', locked: false, colors: ['#34d399', '#22d3ee', '#6366f1'] },
   { id: 'aurora', name: 'Aurora', locked: false, colors: ['#a3e635', '#22d3ee', '#a855f7'] },
+]
+
+const BOUNCER_EMOJIS = [
+  { char: '😀', label: 'Happy' },
+  { char: '😄', label: 'Grin' },
+  { char: '😊', label: 'Smile' },
+  { char: '😍', label: 'Love' },
+  { char: '🥰', label: 'Adore' },
+  { char: '😂', label: 'Laugh' },
+  { char: '🤩', label: 'Star eyes' },
+  { char: '😎', label: 'Cool' },
+  { char: '🥳', label: 'Party' },
+  { char: '😺', label: 'Cat' },
+  { char: '❤️', label: 'Heart' },
+  { char: '💖', label: 'Sparkle heart' },
+  { char: '⭐', label: 'Star' },
+  { char: '🌟', label: 'Glow' },
+  { char: '✨', label: 'Sparkles' },
+  { char: '❄️', label: 'Snowflake' },
+  { char: '🔥', label: 'Fire' },
+  { char: '🎵', label: 'Music' },
+  { char: '🎶', label: 'Notes' },
+  { char: '🎸', label: 'Guitar' },
+  { char: '🌈', label: 'Rainbow' },
+  { char: '🦋', label: 'Butterfly' },
+  { char: '🍀', label: 'Clover' },
+  { char: '🚀', label: 'Rocket' },
+]
+
+const FONT_OPTIONS = [
+  { id: 'outfit', label: 'Outfit', family: "'Outfit', 'Segoe UI', system-ui, -apple-system, sans-serif" },
+  { id: 'system', label: 'System', family: "system-ui, -apple-system, 'Segoe UI', sans-serif" },
+  { id: 'serif', label: 'Serif', family: "Georgia, 'Times New Roman', serif" },
+  { id: 'mono', label: 'Mono', family: "'Cascadia Mono', 'Consolas', 'Courier New', monospace" },
+  { id: 'rounded', label: 'Rounded', family: "'Trebuchet MS', 'Segoe UI', system-ui, sans-serif" },
+  { id: 'display', label: 'Display', family: "'Arial Black', 'Impact', 'Segoe UI', sans-serif" },
+]
+
+const CASE_OPTIONS = [
+  { id: 'default', label: 'As typed', sample: 'Aa' },
+  { id: 'upper', label: 'UPPER', sample: 'AA' },
+  { id: 'lower', label: 'lower', sample: 'aa' },
+  { id: 'title', label: 'Title', sample: 'Aa' },
 ]
 
 function hexToRgba(hex, alpha) {
@@ -112,6 +155,11 @@ function App() {
   const [errorMessage, setErrorMessage] = useState('')
   const [dragging, setDragging] = useState(false)
   const [ai, setAi] = useState({ status: 'idle', progress: 0, message: '' })
+  const [transcribeLang, setTranscribeLang] = useState('en')
+  const [fontId, setFontId] = useState('outfit')
+  const [textCase, setTextCase] = useState('default')
+  const [bouncerTab, setBouncerTab] = useState('ball')
+  const [bouncerEmoji, setBouncerEmoji] = useState('😀')
   const [themeId, setThemeId] = useState(() => {
     try { return localStorage.getItem(THEME_KEY) || 'default' } catch { return 'default' }
   })
@@ -134,6 +182,9 @@ function App() {
   const { lines, wordToLine } = useMemo(() => buildLines(words, { lineGroups }), [words, lineGroups])
   const activeTheme = THEMES.find((t) => t.id === themeId) || THEMES[0]
   const activeColors = themeColors[activeTheme.id] || activeTheme.colors
+  const bouncer = useMemo(() => (bouncerTab === 'emoji' ? { type: 'emoji', char: bouncerEmoji } : { type: 'ball', char: '⚽' }), [bouncerTab, bouncerEmoji])
+  const activeFont = FONT_OPTIONS.find((f) => f.id === fontId) || FONT_OPTIONS[0]
+  const textStyle = useMemo(() => ({ fontFamily: activeFont.family, textCase }), [activeFont, textCase])
 
   useEffect(() => {
     return () => {
@@ -270,11 +321,12 @@ function App() {
       return
     }
 
+    const lang = TRANSCRIBE_LANGUAGES.find((item) => item.id === transcribeLang) || TRANSCRIBE_LANGUAGES[0]
     setAi({ status: 'loading', progress: 0, message: 'Preparing the audio…' })
 
     try {
       const whisperAudio = await toWhisperAudio(audioBuffer)
-      setAi({ status: 'loading', progress: 0.12, message: 'Loading the free in-browser model…' })
+      setAi({ status: 'loading', progress: 0.12, message: `Loading the in-browser model (${lang.label})…` })
 
       const handleModelProgress = (event) => {
         if (!event) return
@@ -290,11 +342,11 @@ function App() {
         }
       }
 
-      await loadTranscriber(handleModelProgress)
-      setAi({ status: 'running', progress: 1, message: 'Listening for the lyrics…' })
+      await loadTranscriber(handleModelProgress, lang.model)
+      setAi({ status: 'running', progress: 1, message: `Listening for the lyrics (${lang.label})…` })
       await new Promise((resolve) => setTimeout(resolve, 60))
 
-      const output = await transcribeAudio(whisperAudio, { onProgress: handleModelProgress })
+      const output = await transcribeAudio(whisperAudio, { onProgress: handleModelProgress, language: transcribeLang, model: lang.model })
 
       let builtWords = []
       if (output?.chunks?.length) {
@@ -656,7 +708,80 @@ function App() {
               lines={lines}
               wordToLine={wordToLine}
               fileName={audioFile?.name}
+              bouncer={bouncer}
+              textStyle={textStyle}
             />
+
+            <div className="options-grid">
+              <section className="panel bouncer-panel">
+                <div className="panel-head">
+                  <div>
+                    <h2>Bouncing element</h2>
+                    <p className="panel-sub">Pick what bounces over the lyrics.</p>
+                  </div>
+                </div>
+                <div className="bouncer-tabs" role="tablist" aria-label="Bouncing element type">
+                  <button type="button" role="tab" aria-selected={bouncerTab === 'ball'} className={`bouncer-tab ${bouncerTab === 'ball' ? 'is-active' : ''}`} onClick={() => setBouncerTab('ball')}>
+                    <span className="bouncer-tab-icon" aria-hidden="true">⚽</span>
+                    Ball
+                  </button>
+                  <button type="button" role="tab" aria-selected={bouncerTab === 'emoji'} className={`bouncer-tab ${bouncerTab === 'emoji' ? 'is-active' : ''}`} onClick={() => setBouncerTab('emoji')}>
+                    <span className="bouncer-tab-icon" aria-hidden="true">😀</span>
+                    Emoji
+                  </button>
+                </div>
+                {bouncerTab === 'emoji' && (
+                  <div className="emoji-grid" aria-label="Choose emoji">
+                    {BOUNCER_EMOJIS.map((item) => (
+                      <button
+                        key={item.char + item.label}
+                        type="button"
+                        className={`emoji-choice ${bouncerEmoji === item.char ? 'is-active' : ''}`}
+                        onClick={() => setBouncerEmoji(item.char)}
+                        aria-label={item.label}
+                        aria-pressed={bouncerEmoji === item.char}
+                        title={item.label}
+                      >
+                        {item.char}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="panel appearance-panel">
+                <div className="panel-head">
+                  <div>
+                    <h2>Appearance</h2>
+                    <p className="panel-sub">Font and letter style for the on-screen lyrics.</p>
+                  </div>
+                </div>
+                <div className="appearance-row">
+                  <label className="appearance-field">
+                    <span className="appearance-label">Font</span>
+                    <select className="appearance-select" value={fontId} onChange={(e) => setFontId(e.target.value)}>
+                      {FONT_OPTIONS.map((f) => (
+                        <option key={f.id} value={f.id}>{f.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="appearance-field">
+                    <span className="appearance-label">Style</span>
+                    <div className="case-options" role="group" aria-label="Text case">
+                      {CASE_OPTIONS.map((opt) => (
+                        <button key={opt.id} type="button" className={`case-option ${textCase === opt.id ? 'is-active' : ''}`} aria-pressed={textCase === opt.id} onClick={() => setTextCase(opt.id)} title={opt.label}>
+                          <span className="case-sample">{opt.sample}</span>
+                          <span className="case-name">{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <p className="appearance-preview" style={{ fontFamily: activeFont.family }}>
+                  {textCase === 'upper' ? 'SING ALONG WITH ME' : textCase === 'lower' ? 'sing along with me' : textCase === 'title' ? 'Sing Along With Me' : 'Sing along with me'}
+                </p>
+              </section>
+            </div>
 
             <div className="studio-grid">
               <section className="panel lyrics-panel">
@@ -680,6 +805,14 @@ function App() {
                 <p className="add-line-hint">Type directly here — new lines are auto-timed after the previous line ends.</p>
 
                 <div className="lyrics-actions">
+                  <label className="lang-select-wrap">
+                    <span className="lang-select-label">Language</span>
+                    <select className="lang-select" value={transcribeLang} onChange={(e) => setTranscribeLang(e.target.value)} disabled={aiBusy}>
+                      {TRANSCRIBE_LANGUAGES.map((lang) => (
+                        <option key={lang.id} value={lang.id}>{lang.label}</option>
+                      ))}
+                    </select>
+                  </label>
                   <button type="button" className="primary-button" onClick={handleTranscribe} disabled={aiBusy || !audioBuffer}>
                     {aiBusy ? (
                       <>
@@ -716,6 +849,7 @@ function App() {
                     Clear
                   </button>
                 </div>
+                <p className="lang-note">English uses the small English-only model. Other languages/auto-detect use the multilingual Whisper tiny model (downloads once, runs in your browser).</p>
 
                 {ai.status !== 'idle' && (
                   <div className={`ai-status ${ai.status}`}>

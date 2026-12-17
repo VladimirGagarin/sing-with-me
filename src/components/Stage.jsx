@@ -15,7 +15,7 @@ function baseName(name) {
   if (!name) return 'sing-along'
   return name.replace(/\.[^.]+$/, '') || 'sing-along'
 }
-export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, duration, words, lines, wordToLine, fileName }, ref) {
+export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, duration, words, lines, wordToLine, fileName, bouncer, textStyle }, ref) {
   const canvasRef = useRef(null)
   const audioRef = useRef(null)
   const sceneRef = useRef(null)
@@ -76,7 +76,7 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
         // fonts are optional
       }
       if (cancelled) return
-      sceneRef.current = createScene({ words, lines, wordToLine, envelope, duration, showVisualizer, showProgress })
+      sceneRef.current = createScene({ words, lines, wordToLine, envelope, duration, showVisualizer, showProgress, bouncer, fontFamily: textStyle?.fontFamily, textCase: textStyle?.textCase })
       const canvas = canvasRef.current
       const audio = audioRef.current
       if (canvas) {
@@ -89,7 +89,7 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
     return () => {
       cancelled = true
     }
-  }, [words, lines, wordToLine, envelope, duration, showVisualizer, showProgress])
+  }, [words, lines, wordToLine, envelope, duration, showVisualizer, showProgress, bouncer, textStyle])
 
   useEffect(() => {
     let last = 0
@@ -176,7 +176,7 @@ export default forwardRef(function Stage({ audioUrl, audioBuffer, envelope, dura
       setNotice('Add lyrics first so the bouncing ball has words to follow.')
       return
     }
-    const scene = createScene({ words, lines, wordToLine, envelope, duration, showVisualizer, showProgress })
+    const scene = createScene({ words, lines, wordToLine, envelope, duration, showVisualizer, showProgress, bouncer, fontFamily: textStyle?.fontFamily, textCase: textStyle?.textCase })
     if (!scene) {
       setNotice('The stage is still warming up. Try again in a moment.')
       return

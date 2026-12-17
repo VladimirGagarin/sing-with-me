@@ -2,7 +2,14 @@ import { sampleEnvelope } from './audio'
 
 const W = 1280
 const H = 720
-const FONT = "'Outfit', 'Segoe UI', system-ui, -apple-system, sans-serif"
+const DEFAULT_FONT = "'Outfit', 'Segoe UI', system-ui, -apple-system, sans-serif"
+
+function applyCase(text, mode) {
+  if (mode === 'upper') return String(text).toUpperCase()
+  if (mode === 'lower') return String(text).toLowerCase()
+  if (mode === 'title') return String(text).replace(/\p{L}[\p{L}\p{N}'’]*/gu, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+  return String(text)
+}
 
 function readTheme() {
   const s = getComputedStyle(document.documentElement)
@@ -53,14 +60,15 @@ function roundRect(ctx, x, y, width, height, radius) {
   ctx.closePath()
 }
 
-export function createScene({ words, lines, wordToLine, envelope, duration, showVisualizer = true, showProgress = true }) {
+export function createScene({ words, lines, wordToLine, envelope, duration, showVisualizer = true, showProgress = true, bouncer = { type: 'ball', char: '⚽' }, fontFamily = DEFAULT_FONT, textCase = 'default' }) {
   const measure = document.createElement('canvas').getContext('2d')
   const BASE = 68
   const AVAILABLE = W - 150
+  const displayText = (index) => applyCase(words[index].text, textCase)
 
   const lineLayouts = lines.map((line) => {
-    measure.font = `800 ${BASE}px ${FONT}`
-    const widths = line.indices.map((index) => measure.measureText(words[index].text).width / BASE)
+    measure.font = `800 ${BASE}px ${fontFamily}`
+    const widths = line.indices.map((index) => measure.measureText(displayText(index)).width / BASE)
     const gapUnit = 0.32
     const units = widths.reduce((sum, value) => sum + value, 0) + gapUnit * (widths.length - 1)
     const widthAtBase = units * BASE
@@ -188,7 +196,7 @@ export function createScene({ words, lines, wordToLine, envelope, duration, show
 
   function drawWordmark(ctx) {
     ctx.save()
-    ctx.font = `600 16px ${FONT}`
+    ctx.font = `600 16px ${fontFamily}`
     ctx.fillStyle = 'rgba(255,255,255,0.26)'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -220,12 +228,12 @@ export function createScene({ words, lines, wordToLine, envelope, duration, show
     const metrics = positionsFor(layout, fontSize)
     ctx.save()
     ctx.globalAlpha = opacity
-    ctx.font = `800 ${fontSize}px ${FONT}`
+    ctx.font = `800 ${fontSize}px ${fontFamily}`
     ctx.fillStyle = '#cfc6ff'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     layout.indices.forEach((wordIndex, i) => {
-      ctx.fillText(words[wordIndex].text, metrics.centers[i], y)
+      ctx.fillText(displayText(wordIndex), metrics.centers[i], y)
     })
     ctx.restore()
   }
@@ -236,10 +244,10 @@ export function createScene({ words, lines, wordToLine, envelope, duration, show
     ctx.globalAlpha = opacity
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = `800 ${fontSize}px ${FONT}`
+    ctx.font = `800 ${fontSize}px ${fontFamily}`
 
     layout.indices.forEach((wordIndex, i) => {
-      const text = words[wordIndex].text
+      const text = displayText(wordIndex)
       const width = widths[i]
       const center = centers[i]
       const isActive = i === wordInLine
@@ -345,6 +353,20 @@ export function createScene({ words, lines, wordToLine, envelope, duration, show
       ctx.restore()
     }
 
+    if (bouncer && bouncer.type === 'emoji' && bouncer.char) {
+      ctx.save()
+      ctx.translate(x, ballY)
+      ctx.scale(radiusX / radius, radiusY / radius)
+      ctx.font = `${Math.round(radius * 2.1)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.shadowColor = rgba(C.pink, 0.55)
+      ctx.shadowBlur = radius * 1.4
+      ctx.fillText(bouncer.char, 0, radius * 0.06)
+      ctx.restore()
+      return
+    }
+
     ctx.save()
     ctx.shadowColor = 'rgba(255,95,162,0.75)'
     ctx.shadowBlur = radius * 2.4
@@ -378,26 +400,33 @@ export function createScene({ words, lines, wordToLine, envelope, duration, show
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = `800 40px ${FONT}`
+    ctx.font = `800 40px ${fontFamily}`
     ctx.fillStyle = 'rgba(255,255,255,0.9)'
-    ctx.fillText('Add lyrics to begin the sing-along', W / 2, H * 0.52)
-    ctx.font = `500 22px ${FONT}`
+    ctx.fillText(applyCase('Add lyrics to begin the sing-along', textCase), W / 2, H * 0.52)
+    ctx.font = `500 22px ${fontFamily}`
     ctx.fillStyle = 'rgba(206,198,255,0.6)'
-    ctx.fillText('Transcribe your audio, or paste the lyrics yourself.', W / 2, H * 0.6)
+    ctx.fillText(applyCase('Transcribe your audio, or paste the lyrics yourself.', textCase), W / 2, H * 0.6)
 
     const bob = Math.abs(Math.sin(time * 2.2)) * 46
     const radius = 20
     const y = H * 0.36 - bob
-    ctx.shadowColor = 'rgba(255,95,162,0.75)'
-    ctx.shadowBlur = 40
-    const gradient = ctx.createRadialGradient(W / 2 - 7, y - 8, 4, W / 2, y, radius * 1.1)
-    gradient.addColorStop(0, '#ffffff')
-    gradient.addColorStop(0.5, C.pink)
-    gradient.addColorStop(1, C.purple)
-    ctx.fillStyle = gradient
-    ctx.beginPath()
-    ctx.arc(W / 2, y, radius, 0, Math.PI * 2)
-    ctx.fill()
+    if (bouncer && bouncer.type === 'emoji' && bouncer.char) {
+      ctx.font = `${Math.round(radius * 2.2)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`
+      ctx.shadowColor = rgba(C.pink, 0.6)
+      ctx.shadowBlur = 28
+      ctx.fillText(bouncer.char, W / 2, y)
+    } else {
+      ctx.shadowColor = 'rgba(255,95,162,0.75)'
+      ctx.shadowBlur = 40
+      const gradient = ctx.createRadialGradient(W / 2 - 7, y - 8, 4, W / 2, y, radius * 1.1)
+      gradient.addColorStop(0, '#ffffff')
+      gradient.addColorStop(0.5, C.pink)
+      gradient.addColorStop(1, C.purple)
+      ctx.fillStyle = gradient
+      ctx.beginPath()
+      ctx.arc(W / 2, y, radius, 0, Math.PI * 2)
+      ctx.fill()
+    }
     ctx.restore()
   }
 
