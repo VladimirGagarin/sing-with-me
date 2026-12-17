@@ -305,7 +305,7 @@ export function createScene({ words, lines, wordToLine, envelope, duration, show
     ctx.restore()
   }
 
-  function drawBall(ctx, metrics, y, wordInLine, progress, time, C) {
+  function drawBall(ctx, metrics, y, wordInLine, progress, time, C, isLastWord = false) {
     const { centers, fontSize } = metrics
     const radius = Math.max(13, fontSize * 0.31)
     const wordTop = y - fontSize * 0.5
@@ -325,7 +325,7 @@ export function createScene({ words, lines, wordToLine, envelope, duration, show
       const previous = wordInLine > 0 ? centers[wordInLine - 1] : target
       const travel = smoothstep(clamp(progress / 0.42, 0, 1))
       x = previous + (target - previous) * travel
-      hop = Math.sin(Math.PI * clamp(progress, 0, 1))
+      hop = isLastWord ? 0 : Math.sin(Math.PI * clamp(progress, 0, 1))
       ballY = restY - hop * hopHeight
       squash = clamp(1 - hop, 0, 1)
     }
@@ -456,8 +456,9 @@ export function createScene({ words, lines, wordToLine, envelope, duration, show
         const lineY = H * 0.47 + (1 - appear) * 22
         const metrics = positionsFor(currentLayout, currentLayout.fontSize)
         const opacity = 0.25 + 0.75 * appear
+        const isLastWord = state.wordInLine >= 0 && state.wordInLine === currentLayout.indices.length - 1
         drawCurrentLine(ctx, currentLayout, metrics, lineY, state.wordInLine, state.progress, opacity, C)
-        drawBall(ctx, metrics, lineY, state.wordInLine, state.progress, wall, C)
+        drawBall(ctx, metrics, lineY, state.wordInLine, state.progress, wall, C, isLastWord)
       }
 
       const nextIndex = state.lineIndex + 1
